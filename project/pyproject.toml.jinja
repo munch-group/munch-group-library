@@ -3,11 +3,11 @@ requires = ["setuptools>=77.0", "setuptools-scm"]
 build-backend = "setuptools.build_meta"
 
 [project]
-name = "munch-group-library"
-version = "0.1.16"
-description = "Project description"
+name = "[[ project_name ]]"
+version = "0.1.0"
+description = "[[ description ]]"
 authors = [
-    {name = "Your Name", email = "your@email.com"}
+    {name = "[[ author_name ]]", email = "[[ author_email ]]"}
 ]
 readme = "README.md"
 license = "MIT"
@@ -21,12 +21,12 @@ dependencies = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/munch-group/munch-group-library"
-Repository = "https://github.com/munch-group/munch-group-library"
-Documentation = "https://munch-group.org/munch-group-library"
+Homepage = "https://github.com/munch-group/[[ project_name ]]"
+Repository = "https://github.com/munch-group/[[ project_name ]]"
+Documentation = "https://munch-group.org/[[ project_name ]]"
 
 [project.scripts]
-munch-group-library = "munch_group_library.modulename:scriptname"
+[[ project_name ]] = "[[ package_name ]].modulename:scriptname"
 
 [tool.pytest.ini_options]
 testpaths = ["test"]
@@ -48,7 +48,7 @@ where = ["src"]
 exclude = ["test*"]
 
 [tool.setuptools.package-data]
-munch_group_library = ["py.typed", "data/*.txt", "data/*.csv", "data/*.pickle", "data/*.h5"]
+[[ package_name ]] = ["py.typed", "data/*.txt", "data/*.csv", "data/*.pickle", "data/*.h5"]
 
 [tool.pixi.workspace]
 channels = ["conda-forge", "munch-group"]
@@ -78,13 +78,10 @@ ruff = ">=0.17.7,<0.18"
 # The package itself, installed in editable mode so tests, notebooks and
 # docs always import the working tree.
 [tool.pixi.pypi-dependencies]
-munch-group-library = { path = ".", editable = true }
+[[ project_name ]] = { path = ".", editable = true }
 
 [tool.pixi.environments]
 default = {solve-group = "default"}
-
-[tool.pixi.tasks.init]
-cmd = "python ./scripts/rename.py && gh repo set-default https://github.com/munch-group/$(basename $(git rev-parse --show-toplevel)) && git add src && git add -u"
 
 [tool.pixi.tasks.notebook]
 args = [ { "arg" = "notebook" } ]

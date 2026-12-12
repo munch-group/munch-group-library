@@ -1,0 +1,68 @@
+# Copier template for munch-group Python libraries.
+# Documentation: README.md. Project files: project/.
+
+_min_copier_version: "9.4"
+_subdirectory: project
+_templates_suffix: .jinja
+
+# Square-bracket delimiters, because the project files use {{ }} themselves:
+# conda recipes, GitHub Actions expressions, pixi task arguments and Quarto
+# shortcodes. Write template variables as [[ name ]] and blocks as [% ... %].
+_envops:
+  block_start_string: "[%"
+  block_end_string: "%]"
+  variable_start_string: "[["
+  variable_end_string: "]]"
+  comment_start_string: "[#"
+  comment_end_string: "#]"
+  keep_trailing_newline: true
+
+project_name:
+  type: str
+  help: Distribution and GitHub repository name (lowercase letters, digits, hyphens), e.g. my-lib
+  default: "[[ _folder_name ]]"
+  validator: >-
+    [% if not project_name or project_name != project_name | lower
+          or ' ' in project_name or '_' in project_name %]Use lowercase letters, digits and hyphens, e.g. my-lib[% endif %]
+
+package_name:
+  type: str
+  help: Python import name
+  default: "[[ project_name | replace('-', '_') ]]"
+  validator: "[% if not package_name.isidentifier() %]Not a valid Python identifier[% endif %]"
+
+description:
+  type: str
+  help: One-line description of the library
+  default: ""
+
+author_name:
+  type: str
+  help: Author's full name (also the copyright holder in LICENSE)
+
+author_email:
+  type: str
+  help: Author's email address
+
+copyright_year:
+  type: str
+  help: Year for the copyright notice in LICENSE
+  default: "[[ '%Y' | strftime ]]"
+
+_message_after_copy: |
+  Created [[ project_name ]]. Next steps:
+
+    cd [[ _copier_conf.dst_path ]]
+    git init -b main
+    pixi install          # creates pixi.lock, which CI requires
+    pixi run test
+    git add -A && git commit -m "Create [[ project_name ]] from template"
+    gh repo create munch-group/[[ project_name ]] --public --source . --push
+
+  See the template README for the one-time GitHub settings (Pages, secrets,
+  and permission for Actions to open pull requests).
+
+_message_after_update: |
+  Updated from the template. Resolve any conflict markers, then:
+
+    pixi install && pixi run lint && pixi run test

@@ -1,7 +1,8 @@
 # Maintaining review-kit in a template
 
-This guide is for maintainers of a template repository that ships the kit.
-To **use** the kit, see `USAGE.md`.
+This guide is for maintainers of the munch-group library template, which
+ships the kit (under `project/` in the template repository). To **use** the
+kit, see `USAGE.md`.
 
 ---
 
@@ -28,9 +29,10 @@ The ignore rule matters: `/review-apply` requires a clean working tree, and
 untracked reports and progress files would make it dirty.
 
 The kit has no placeholders and no setup step. The files are identical in
-every repository made from the template, so improvements to the kit can be
-merged into forks with `git merge upstream/main` without conflicts (as long
-as a fork hasn't edited the same files).
+every project made from the template, so improvements to the kit reach
+projects through `copier update` (or the scheduled "Template update" pull
+request) without conflicts, as long as a project hasn't edited the same
+lines.
 
 ---
 
@@ -87,5 +89,5 @@ UI-heuristics reviewers; they are in this repository's git history.
 
 ## Versioning
 
-The kit has no version number of its own. Changes are tracked in the
-template's git history, and forks pick them up by merging from the template.
+The kit has no version number of its own: it is versioned with the
+template, and projects pick up changes with each template release.

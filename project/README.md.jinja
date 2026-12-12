@@ -1,0 +1,38 @@
+# [[ project_name ]]
+
+[[ description ]]
+
+Documentation: https://munch-group.org/[[ project_name ]]
+
+## Installation
+
+```bash
+pixi workspace channel add munch-group
+pixi add [[ project_name ]]
+```
+
+or `conda install -c munch-group [[ project_name ]]`, or
+`pip install [[ project_name ]]`.
+
+## Development
+
+```bash
+pixi install     # create the development environment
+pixi run test    # run the tests
+pixi run lint    # lint code and notebooks
+pixi run api     # build the API reference and the docs site
+pixi run bump    # bump the version (see pyproject.toml for options)
+```
+
+## Template
+
+This project was created from the
+[munch-group library template](https://github.com/munch-group/munch-group-library)
+with [Copier](https://copier.readthedocs.io). Template updates arrive as pull
+requests from the "Template update" workflow. To update by hand:
+
+```bash
+pixi exec copier update
+```
+
+Do not edit `.copier-answers.yml` by hand.

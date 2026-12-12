@@ -2,7 +2,7 @@
 {% set project = pyproject.get("project") %}
 
 package:
-  name: munch-group-library
+  name: [[ project_name ]]
   version: {{ project.get("version") }}
 
 source:
@@ -37,11 +37,11 @@ requirements:
 
 test:
   imports:
-    - munch_group_library
+    - [[ package_name ]]
 
 about:
-  home: https://github.com/munch-group/munch-group-library
+  home: https://github.com/munch-group/[[ project_name ]]
   license: MIT
   license_file: LICENSE
-  dev_url: https://github.com/munch-group/munch-group-library
-  doc_url: https://munch-group.org/munch-group-library
+  dev_url: https://github.com/munch-group/[[ project_name ]]
+  doc_url: https://munch-group.org/[[ project_name ]]
