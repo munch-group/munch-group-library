@@ -12,7 +12,7 @@ authors = [
 readme = "README.md"
 license = "MIT"
 license-files = ["LICENSE"]
-requires-python = ">=3.9,<3.14"
+requires-python = ">=3.11"
 classifiers = [
     "Programming Language :: Python :: 3",
 ]
@@ -43,7 +43,7 @@ channels = ["conda-forge", "munch-group"]
 platforms = ["osx-arm64",  "linux-64"]
 
 [tool.pixi.dependencies]
-python = ">=3.9,<3.14"
+python = ">=3.11"
 pytest = "*"
 jupyter = "*"
 quarto = "*"
