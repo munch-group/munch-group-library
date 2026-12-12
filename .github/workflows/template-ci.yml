@@ -1,0 +1,60 @@
+name: Template CI
+
+# Renders a project from this template and runs its checks. The project
+# resolves its environment from scratch (as every new project does), so the
+# weekly run also catches breakage from new upstream package releases.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "23 4 * * 1"  # Mondays 04:23 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  render-and-test:
+    runs-on: ubuntu-latest
+    env:
+      COPIER: copier>=9.4,<10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # copier reads the template from git
+
+      - uses: prefix-dev/setup-pixi@v0.11.3
+        with:
+          run-install: false
+
+      - name: Render a project
+        run: |
+          pixi exec --spec "$COPIER" copier copy --defaults --vcs-ref HEAD \
+            --data author_name="Test Author" --data author_email=test@example.com \
+            --data description="Test library" . _render/demo-lib
+          cd _render/demo-lib
+          git init -q -b main
+          git add -A
+          git -c user.name=ci -c user.email=ci@example.com commit -qm "Create from template"
+
+      - name: Install, resolving from scratch
+        working-directory: _render/demo-lib
+        run: pixi install
+
+      - name: Lint
+        working-directory: _render/demo-lib
+        run: pixi run lint
+
+      - name: Test
+        working-directory: _render/demo-lib
+        run: pixi run test
+
+      - name: Build the docs
+        working-directory: _render/demo-lib
+        run: pixi run api
