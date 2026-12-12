@@ -89,11 +89,18 @@ does in projects.
 
 ## Releasing the template
 
-Merge to `main`, then tag a version. Projects pick it up the following Monday.
+Merge to `main` and push it. Once "Template CI" has passed on it, release:
 
 ```bash
-git tag v1.2.0 && git push origin v1.2.0
+tools/release.sh minor --dry-run   # check, and show the version it would release
+tools/release.sh minor             # or major, patch, an exact version; --pre for an rc
 ```
+
+The script checks that `main` is clean, pushed and passed CI, then creates
+a GitHub release, and with it the version tag, at the tip of `main` on
+GitHub. Projects pick the release up at their next weekly template update.
+Release candidates (`--pre`, e.g. `v1.3.0rc1`) reach no project unless asked
+for: `copier update --vcs-ref v1.3.0rc1`.
 
 Use a minor version for ordinary changes, and a major version when projects
 need manual work beyond resolving conflicts (say what in the tag message).
