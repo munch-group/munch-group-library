@@ -60,6 +60,7 @@ pytest = "*"
 jupyter = "*"
 quarto = "*"
 quartodoc = "*"
+griffe = "<2"  # quartodoc 0.11 fails with griffe 2 (parse_numpy keyword change)
 nbconvert = "*"
 anthropic = "*"
 pip = ">=25.2,<26"
