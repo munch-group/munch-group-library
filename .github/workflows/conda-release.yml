@@ -9,43 +9,14 @@ on:
 
 jobs:
 
-  release_with_new_tag:
-
-    runs-on: ubuntu-latest
-    
-    permissions:
-        contents: write
-        pull-requests: write
-        repository-projects: write
-
-    steps:
-      - name: Checkout Code
-        uses: actions/checkout@v5
-
-      - name: Create Release
-        uses: ncipollo/release-action@v1.12.0
-        with:
-          allowUpdates: true
-          draft: false
-          makeLatest: true
-          name: ${{ github.ref_name }}
-          body: ${{ steps.changelog.outputs.changes }}
-          token: ${{ github.token }}
-
   conda_deployment_with_new_tag:
 
-    name: Conda deployment of package for platform ${{ matrix.os }} 
-    runs-on: ${{ matrix.os }}
-    strategy:
-      matrix:
-        os: [macOS-latest, ubuntu-latest] #, macos-13, windows-latest]
-        # # ==============================================================================
-        # # Uncomment to produce multi-platform builds:
-        # python-version: ["3.10", "3.11", "3.12", "3.13"] 
-        # # ==============================================================================
+    # The package is noarch: python, so one build serves all platforms.
+    name: Conda deployment of package
+    runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v3
+      - uses: actions/checkout@v5
       - name: Conda environment creation and activation
         uses: conda-incubator/setup-miniconda@v4
         with:
@@ -54,10 +25,6 @@ jobs:
           auto-update-conda: false
           auto-activate-base: false
           show-channel-urls: true
-          # # ==============================================================================
-          # # Uncomment to produce multi-platform builds:
-          # python-version: ${{ matrix.python-version }} 
-          # # ==============================================================================
 
 
       # - name: Install dependencies
@@ -82,11 +49,4 @@ jobs:
           user: munch-group
           token: ${{ secrets.ANACONDA_TOKEN }}
           overwrite: true
-          # # ==============================================================================
-          # # Uncomment to produce multi-platform builds:
-          # conda_build_args: -c conda-forge -c munch-group
-          # platform_osx-arm64: true
-          # platform_linux-64: true
-          # platform_osx-64: true
-          # # ==============================================================================
 
