@@ -5,7 +5,6 @@ prune .devcontainer
 prune .github
 prune .vscode
 prune conda-build
-prune data
 prune docs
 prune review-kit
 prune scripts
