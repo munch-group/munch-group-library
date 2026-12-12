@@ -1,0 +1,12 @@
+# setuptools-scm adds every git-tracked file to the sdist. Keep it to the
+# package source, tests and metadata.
+prune .claude
+prune .devcontainer
+prune .github
+prune .vscode
+prune conda-build
+prune data
+prune docs
+prune review-kit
+prune scripts
+exclude CLAUDE.md pixi.lock .gitattributes .gitignore
