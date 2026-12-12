@@ -1,149 +1,194 @@
 ---
-description: Part 2 of the review kit. Reads a review report produced by /review, groups its findings into small test-verified batches, and applies them — editing, running tests, committing on green, stopping on red. Resumable.
-argument-hint: [report-path] [--severity 🔴|🟡|🟢] [--skip-tags ui,api] [--only-tags python,theme] [--dry-run]
+description: Part 2 of the review kit. Reads a report written by /review, groups its findings into small batches, shows the plan for approval, then applies each batch, committing only when tests and lint pass. Resumable.
+argument-hint: "[report-path] [--severity critical,medium,nit] [--only-tags python,api] [--skip-tags api] [--batch-size N] [--skip-failed] [--dry-run] [--yes] [--no-tests]"
 ---
 
 # /review-apply
 
-You are executing **Part 2** of the review kit. Your job is to take a report written by `/review` and apply its findings in **small, test-verified batches**, committing each successful batch to git so the trail is visible and any batch can be reverted independently.
+You are executing **Part 2** of the review kit. Take a report written by
+`/review` and apply its findings in **small, test-verified batches**,
+committing each successful batch so the trail is visible and any batch can be
+reverted on its own.
 
-## Configuration — fill these at template-instantiation time
+## Configuration
 
-- `{{TEST_COMMAND}}` — **required**. e.g. `pytest -x -q`, `npm test`, `pixi run test`. Testing is the core safety mechanism of Part 2: without it, automated batch application is not safe. If this is still the literal placeholder, **stop immediately** at Step 1 and tell the user to configure it (or pass `--no-tests` to run unsafely at their own risk).
-- `{{LINT_COMMAND}}` — optional. e.g. `ruff check .`, `npm run lint`. If still the literal placeholder, skip lint checks silently.
+- **Test command:** `pixi run test`
+- **Lint command:** `pixi run lint`
 
-## Step 1: Safety and inputs
+These are this template's pixi tasks. If your project uses other commands,
+edit these two lines.
 
-1. **Working tree must be clean.** Run `git status --porcelain`. If anything is listed other than the report file itself, stop and ask the user to commit or stash first. Reason: batched auto-edits mixed with in-progress work is a recipe for lost changes.
+## Step 1: Safety checks and inputs
 
-2. **Resolve the report path** from `$ARGUMENTS`:
-   - If a path is given, use it.
-   - If none, pick the newest file matching `.claude/review-reports/*.md`.
-   - If none exists, tell the user to run `/review <target>` first and stop.
+1. **Clean working tree.** Run `git status --porcelain`. It must print
+   nothing. (Reports and their progress files live in the git-ignored
+   `.claude/review-reports/`.) If anything is listed, stop and ask the user to
+   commit or stash first: mixing automatic edits with work in progress risks
+   losing both. If `.claude/review-reports/` itself is listed, tell the user
+   to add it to `.gitignore`.
 
-3. **Parse flags** from `$ARGUMENTS`:
-   - `--severity <levels>` — comma-separated subset of `🔴,🟡,🟢`. Default: `🔴,🟡`.
-   - `--skip-tags <tags>` — comma-separated reviewer tags to exclude. Default: `ui` (Nielsen findings usually need human design judgment).
-   - `--only-tags <tags>` — if set, restrict to these tags; overrides `--skip-tags`.
-   - `--dry-run` — print the batch plan without editing.
-   - `--batch-size <n>` — cap findings per batch. Default: 5.
-   - `--no-tests` — **escape hatch only.** Disables the per-batch test gate. Requires explicit acknowledgement: if passed, print a one-line warning that batches will be committed without verification and ask the user to confirm with "yes, apply without tests" before proceeding. Never enable this silently.
+2. **Report path.** Use the first argument in `$ARGUMENTS` that is not a flag.
+   If there is none, use the newest `.claude/review-reports/*.md`. If none
+   exists, tell the user to run `/review <file>` first and stop.
 
-4. **Check the test command is configured.** If `{{TEST_COMMAND}}` is still the literal placeholder and `--no-tests` was not passed, stop with:
-   > "Testing is the safety gate for /review-apply. Run `/review-init` to configure the test command for this repo, or re-run with `--no-tests` to apply without verification."
+3. **Flags** (all optional):
+   - `--severity <levels>`: comma-separated, from `critical`, `medium`,
+     `nit` (or `🔴`, `🟡`, `🟢`). Default: `critical,medium`.
+   - `--only-tags <tags>`: only findings with one of these tags
+     (e.g. `python,api`).
+   - `--skip-tags <tags>`: leave out findings with these tags. Ignored if
+     `--only-tags` is given.
+   - `--batch-size <n>`: at most n findings per batch. Default: 5.
+   - `--skip-failed`: also leave out findings whose status is `failed`.
+     Use it to continue past a batch that failed.
+   - `--dry-run`: show the batch plan and stop.
+   - `--yes`: do not wait for approval of the batch plan (Step 3).
+   - `--no-tests`: **escape hatch.** Disables the test gate. Print a one-line
+     warning that batches will be committed without verification, and proceed
+     only if the user answers "yes, apply without tests". Never enable it
+     silently.
 
-5. **Baseline test run.** Before any edits, run `{{TEST_COMMAND}}` once on the clean working tree to confirm the suite passes *as-is*. If it fails, stop — there is no point batching fixes against a red baseline, since we can't tell whether a batch made things worse. Report the failure and ask the user to fix the suite first. (Skip this step if `--no-tests` was confirmed.)
+4. **Baseline.** On the clean tree, before any edits:
+   - Run the test command. If it fails, stop: with a red baseline there is
+     no way to tell whether a batch made things worse. Report the failure and
+     ask the user to fix the tests first. (Skip if `--no-tests` was
+     confirmed.)
+   - Run the lint command. If it fails, report the findings and ask whether
+     to continue without the lint gate. Never let a pre-existing lint failure
+     block every batch.
 
-6. **Load apply-state.** Sidecar file `<report-path>.apply-state.json`. Schema:
+5. **Progress file.** `<report path>.apply-state.json`:
    ```json
    {
-     "baseline_tests": "passed|skipped|failed",
+     "baseline": {"tests": "passed|skipped", "lint": "passed|failed|skipped"},
      "findings": {
-       "<finding-id>": {"status": "done|skipped|failed|pending", "commit": "<sha>", "note": "..."}
+       "PY-3": {"status": "done|skipped|failed", "commit": "<sha>", "note": "..."}
      }
    }
    ```
-   A finding-id is the SHA1 (first 8 chars) of its full text. If the file does not exist, treat every finding as `pending`. Record the baseline result here.
+   Findings are keyed by their report ID. A finding not in the file is
+   pending. Create the file if it does not exist, and record the baseline.
 
-## Step 2: Read and parse the report
+## Step 2: Read the report
 
-Read the report file. Extract each finding into a structured record:
+Each finding in the report starts with a heading of the form
 
 ```
-{
-  id: <8-char sha1 of the finding text>,
-  severity: 🔴 | 🟡 | 🟢,
-  tag: python|frontend|api|ui|theme,
-  file: <path>,
-  line: <number>,
-  title: <short title>,
-  problem: <text>,
-  suggestion: <text>
-}
+### <ID> [<tag>, ...] <title> — <path>:<line>
 ```
 
-Drop findings whose status in apply-state is already `done` or `skipped`.
-Apply the severity / tag filters from Step 1.
+followed by `Problem:` and `Suggestion:` lines, under a `🔴 Critical`,
+`🟡 Medium` or `🟢 Nits` section, which gives its severity. Collect every
+finding with its ID, severity, tags, path, line, problem and suggestion.
 
-## Step 3: Batch the filtered findings
+Leave out findings whose status is `done` or `skipped` (and `failed`, with
+`--skip-failed`). Then apply the severity and tag filters.
 
-Group into batches with these rules (in order):
+## Step 3: Plan the batches and ask for approval
 
-1. **Same file, overlapping or adjacent line ranges first.** Findings within ~100 lines of each other in the same file should be in the same batch — they're likely to share context and conflict if applied separately.
-2. **Then same reviewer tag.** A batch should ideally be all `[python]` or all `[theme]`, not mixed.
-3. **Cap at `--batch-size` findings per batch** (default 5).
-4. **Order batches by severity** — all 🔴 batches first, then 🟡, then 🟢.
+Group the remaining findings into batches:
 
-Produce a **batch plan** and show it to the user:
+1. **Same file and nearby lines first.** Findings within ~100 lines of each
+   other in the same file go in the same batch: they share context and would
+   conflict if applied separately.
+2. **Then same tag.** A batch should ideally be all `[python]` or all
+   `[api]`.
+3. **At most `--batch-size` findings per batch.**
+4. **Order by severity:** all critical batches first, then medium, then nits.
+
+**Check test coverage.** For each file the batches touch, check whether any
+file under the test directory imports its module (search for the module's
+dotted name and for `from <package> import <name>` of its public names). List
+files with no tests as a warning: the test gate cannot catch regressions in
+them.
+
+Show the plan:
 
 ```
 Batch plan (N batches, M findings):
-  Batch 1 [🔴 python] src/foo.py — 3 findings (lines 42, 58, 91)
-  Batch 2 [🔴 theme]  src/foo.py — 2 findings (lines 310, 340)
-  Batch 3 [🟡 python] src/bar.py — 4 findings (lines 12, 15, 20, 44)
+  Batch 1 [critical, python] src/pkg/io.py — PY-1, PY-2, PY-4 (lines 42, 58, 91)
+  Batch 2 [medium, api]      src/pkg/io.py — API-1, API-3 (lines 12, 95)
   ...
+⚠ No tests import: src/pkg/plot.py
 ```
 
-If `--dry-run`, stop here.
+If `--dry-run`, stop here. Otherwise, unless `--yes` was given, ask the user
+to approve the plan and wait. They may also drop individual findings: record
+those as `skipped`.
 
-## Step 4: Apply batches one at a time
+## Step 4: Apply the batches one at a time
 
-For each pending batch, in order:
+For each batch, in order:
 
-1. **Announce the batch.** One line: which batch number, tag, severity, file, finding count.
+1. **Announce it.** One line: batch number, severity, tag, file, IDs.
 
-2. **Read the target file region(s).** Only the lines you need. Don't blindly reload the whole file.
+2. **Read the code you need.** Only the relevant regions, not whole files.
 
-3. **Make the edits.** Use `Edit` for localized changes, `Write` only for a full rewrite (rare). Keep the edit minimal — this is a focused fix, not a refactor. Do not add unrelated cleanup.
+3. **Make the edits.** Use `Edit` for local changes and `Write` only for a
+   rare full rewrite. Fix exactly what the findings describe: no unrelated
+   cleanup. If a finding turns out to be wrong when you look at the code,
+   do not apply it: record it as `skipped` with a one-line `note`.
 
-4. **Run the tests — mandatory.** Run `{{TEST_COMMAND}}` on the edited tree. This gate is not optional: a batch is only considered applicable if the test suite still passes after its edits. On failure, go to step 6 (fail path) — do **not** continue to lint or commit.
+4. **Run the tests.** Mandatory. If they fail, go to step 7.
+   - With a confirmed `--no-tests`, skip this and put `[no-tests]` in the
+     commit title so the history shows the batch was not verified.
+   - Never decide that an edit "looks safe" and skip the tests. A failing
+     run after a batch identifies *that* batch as the cause; skipping breaks
+     this for every later batch.
 
-   - If `--no-tests` was confirmed in Step 1, skip the test run but include a `[no-tests]` marker in the commit message so the history records that this batch was unverified.
-   - Never heuristically decide "this edit looks safe, I'll skip tests." The whole point of Part 2 is that a failing test after a batch tells you *which batch* caused the regression; skipping breaks that property for every later batch too.
+5. **Run the linter**, unless the user chose to continue without it in
+   Step 1. If it fails, go to step 7.
 
-5. **Run the linter, if configured.** If `{{LINT_COMMAND}}` is configured, run it. On failure, go to step 6 (fail path).
-
-6. **On success: commit.** Stage only the files you touched (never `git add -A`) and commit with a HEREDOC message:
+6. **Commit.** Stage only the files you changed (never `git add -A`) and
+   commit with a heredoc message:
 
    ```
    review-apply: <tag> batch <N> — <short summary>
 
-   Applied findings from <report-path>:
-   - <finding title 1> (<file>:<line>)
-   - <finding title 2> (<file>:<line>)
-   ...
+   Applied findings from <report path>:
+   - <ID> <title> (<path>:<line>)
+   - <ID> <title> (<path>:<line>)
 
    Co-Authored-By: Claude <noreply@anthropic.com>
    ```
 
-   Update apply-state: each finding → `status: "done"`, `commit: <new sha>`. Write the state file.
+   Record each applied finding as `done` with the commit SHA, write the
+   progress file, and continue with the next batch.
 
-7. **On failure: stop.** Do not try another batch. Do not auto-revert — the user may want to inspect and fix by hand. Report:
-   - Which batch failed.
-   - First ~50 lines of the failure output.
-   - Path to the report and the state file.
-   - Three options for the user:
-     - "Fix it manually, then re-run `/review-apply <report>` to continue."
-     - "Revert this batch: `git restore <files>` then re-run with `--skip-tags` adjusted."
-     - "Mark the batch as `failed` and continue: re-run with `--skip-failed`."
-
-   Update apply-state for each finding in the failed batch → `status: "failed"`, with a short `note`.
+7. **On failure, stop.** Do not try another batch and do not revert
+   automatically: the user may want to inspect the change. Record each
+   finding in the batch as `failed` with a short `note`, write the progress
+   file, and report:
+   - which batch failed, and the first ~50 lines of the failing output,
+   - the report path and progress-file path,
+   - the options:
+     - "Fix it by hand and commit, then run `/review-apply <report>` to
+       continue." (Mark those findings `done` in the progress file first, or
+       they are tried again.)
+     - "Discard the batch with `git restore <files>`, then run
+       `/review-apply <report> --skip-failed` to continue past it."
 
 ## Step 5: Wrap up
 
-After all batches are done (or on a stop), summarize:
+When all batches are done, or on a stop, summarize:
 
-- Batches applied / skipped / failed.
-- Commits created (SHAs and titles).
-- Findings still pending.
-- The report path and state file path, so the user can resume.
+- batches applied, skipped and failed,
+- the commits created (SHAs and titles),
+- findings still pending,
+- the report path and progress-file path, so the user can resume.
 
 ## Rules
 
-- **Tests gate every batch.** Baseline must be green before any edits; tests must be green after every batch before the commit lands. No exceptions unless the user explicitly opted in with `--no-tests`.
-- **One batch, one commit.** Never squash batches. Never amend. If you need to undo, that's `git revert <sha>`.
-- **Never bypass hooks or signing.** No `--no-verify`. If a pre-commit hook fails, treat it like a lint failure: stop, report, let the user fix.
-- **Don't refactor outside the finding.** If a fix touches three lines, edit three lines. If the surrounding code is ugly, that's a separate review, not this one.
-- **Don't mock away a failing test.** If tests go red, the fix is wrong or incomplete — stop, don't paper over it.
-- **`--skip-tags ui` by default.** UI/heuristic findings usually need human judgment; the user can opt in explicitly.
-- **State file is source of truth for resumability.** Update it after every commit and at every stop.
+- **Tests gate every batch.** The baseline must pass before any edit, and
+  the tests must pass after every batch before it is committed. The only
+  exception is a confirmed `--no-tests`.
+- **One batch, one commit.** Never squash batches and never amend. To undo
+  a batch, use `git revert <sha>`.
+- **Never bypass hooks or signing.** No `--no-verify`. A failing pre-commit
+  hook is handled like a lint failure: stop and report.
+- **Don't refactor beyond the finding.** If a fix touches three lines, edit
+  three lines.
+- **Don't weaken tests to make them pass.** If tests fail, the fix is wrong
+  or incomplete: stop.
+- **The progress file is the record of what has been done.** Write it after
+  every commit and at every stop.

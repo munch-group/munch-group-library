@@ -1,102 +1,109 @@
 ---
-description: Part 1 of the review kit. Fan-out review of a target file across up to 5 specialist agents (Python, frontend, API consistency, UI heuristics, theming), then aggregate findings into a single prioritized report written to .claude/review-reports/.
-argument-hint: <path/to/target/file>
+description: Part 1 of the review kit. Fan-out review of one file by the specialist reviewers in .claude/agents/, merged into a single prioritized report with stable finding IDs in .claude/review-reports/.
+argument-hint: <path/to/file> [scope, e.g. "lines 1-200" or "the Parser class"]
 ---
 
 # /review
 
-You are the orchestrator of the review kit's **Part 1**. You do NOT read the target file yourself. Your only job is to spawn specialists, collect their reports, and synthesize them into one prioritized document on disk.
-
-## Step 0: Check the kit is instantiated
-
-Run `grep -l '{{TARGET_FILE}}' .claude/agents/code-*-reviewer.md` (allow failure).
-If any specialist still contains the literal `{{TARGET_FILE}}` placeholder, the
-kit has not been instantiated yet. Stop and tell the user:
-
-> "This repo's review kit is not yet configured. Run `/review-init` first — it
-> detects sensible defaults from the repo and asks a small set of setup
-> questions."
+You are the orchestrator of the review kit's **Part 1**. You do NOT review the
+target file yourself. Your job is to run the specialist reviewers, collect
+their reports, and merge them into one prioritized report on disk.
 
 ## Step 1: Resolve the target
 
-The user-supplied argument (`$ARGUMENTS`) is the path to the file under review.
+`$ARGUMENTS` holds the path of the file to review, optionally followed by a
+scope (free text such as `lines 1-200` or `the Parser class`).
 
-- If no argument was given, use the `{{TARGET_FILE}}` baseline from the agent files (they were all instantiated to the same default by `/review-init`). If that doesn't exist either, stop and ask which file to review.
-- Run `ls "$ARGUMENTS"` to verify the file exists. If missing, stop and tell the user.
-- Compute a **slug** = filename with `/` and `.` replaced by `-` (e.g. `src/foo/bar.py` → `src-foo-bar-py`).
-- Compute a **timestamp** = `YYYYMMDD-HHMMSS` from `date +%Y%m%d-%H%M%S`.
-- Report path = `.claude/review-reports/<slug>-<timestamp>.md`. Ensure the directory exists.
+- If no path was given, stop and ask which file to review.
+- Run `ls <path>` to verify the file exists. If it does not, stop and say so.
+- Compute a **slug**: the path with `/` and `.` replaced by `-`
+  (e.g. `src/foo/bar.py` → `src-foo-bar-py`).
+- Compute a **timestamp** with `date +%Y%m%d-%H%M%S`.
+- Report path: `.claude/review-reports/<slug>-<timestamp>.md`. Create the
+  directory if needed. (It is git-ignored.)
 
-## Step 2: Decide which specialists to spawn
+## Step 2: Find the specialists
 
-Look at the agent files under `.claude/agents/code-*-reviewer.md`. For this repo, some may have been deleted during template instantiation (a pure-Python library won't have `code-frontend-reviewer`, etc.). Spawn **only the specialists that exist on disk**.
+Spawn every reviewer that exists as `.claude/agents/code-*-reviewer.md`. Each
+has a **tag** used in the report and by `/review-apply`, and an **ID prefix**:
 
-The baseline set is:
+| Agent file                         | Tag      | ID prefix |
+| ---------------------------------- | -------- | --------- |
+| `code-python-reviewer.md`          | `python` | `PY`      |
+| `code-api-consistency-reviewer.md` | `api`    | `API`     |
 
-1. `code-python-reviewer`
-2. `code-frontend-reviewer`
-3. `code-api-consistency-reviewer`
-4. `code-ui-heuristics-reviewer`
-5. `code-theming-reviewer`
+For any other `code-<name>-reviewer.md`, use `<name>` as the tag and its
+upper-cased first word as the ID prefix.
 
-## Step 3: Spawn all available specialists in parallel
+## Step 3: Spawn all specialists in parallel
 
-In a **single message**, make one `Agent` tool call per available specialist. Each prompt should be minimal — the specialist's system prompt already contains its scope and output format. A suitable prompt for each is:
+In a **single message**, make one `Agent` call per specialist, with
+`subagent_type` set to the agent's name and this prompt:
 
-> "Review `$ARGUMENTS` per your configured scope. Return the structured report in the exact format your system prompt specifies."
+> Review `<path>`. Scope: <the scope from $ARGUMENTS, or "the whole file">.
+> Return your report in the format your instructions specify.
 
-Do not pass extra context. Do not re-read the source.
+Do not add other context. Do not read the target file yourself.
 
-## Step 4: Aggregate into one report
+## Step 4: Merge into one report
 
-After all specialists return, synthesize a **single report** with this structure and write it to the report path from Step 1:
+When all specialists have returned:
+
+1. **De-duplicate.** If two reviewers flagged the same problem at the same
+   place, merge them into one finding carrying both tags.
+2. **Assign IDs.** Number findings per prefix in the order they appear in
+   the report (severity first): `PY-1`, `PY-2`, …, `API-1`, … A merged
+   finding takes the ID of the reviewer listed first. IDs never change after
+   the report is written: `/review-apply` uses them to track progress.
+3. **Write the report** to the path from Step 1, in exactly this structure:
 
 ```
-# Review — <target file>
+# Review — <path>
 
-_Generated <timestamp> by /review. Specialists run: <list>._
+_Generated <timestamp> by /review. Scope: <scope>. Specialists: <list>._
 
 ## Executive summary
 <3–5 bullets: overall health, biggest themes across reviewers>
 
 ## 🔴 Critical
-<all 🔴 findings from all reviewers, each tagged with [python]/[frontend]/[api]/[ui]/[theme] and anchored at file:line>
+
+### PY-1 [python] <short title> — <path>:<line>
+Problem: <text>
+Suggestion: <text>
 
 ## 🟡 Medium
-<all 🟡 findings, same format, grouped by reviewer tag>
+
+### API-1 [api] <short title> — <path>:<line>
+Problem: <text>
+Suggestion: <text>
 
 ## 🟢 Nits
-<🟢 findings — summarize counts per reviewer and list only the top ~10>
+<every nit as a finding in the same format, so it keeps an ID>
 
 ## Cross-cutting themes
-<patterns flagged by 2+ reviewers>
+<patterns flagged by 2+ reviewers, or recurring within one>
 
 ## Canonical naming table
-<from api reviewer, verbatim. Omit section if api reviewer didn't run.>
-
-## Recommended theme schema
-<from theming reviewer, verbatim. Omit section if theming reviewer didn't run.>
-
-## Top 5 UI priority fixes
-<from ui reviewer, verbatim. Omit section if ui reviewer didn't run.>
+<from the api reviewer, verbatim. Omit this section if it did not run.>
 
 ---
 
-_To apply findings in batches, run: `/review-apply <path-to-this-report>`._
+_To apply findings in batches, run: `/review-apply <report path>`._
 ```
 
-## Step 5: Report back to the user
+## Step 5: Report back
 
 Tell the user:
-- Where the report was written.
-- How many findings total, split by severity.
-- That Part 2 is `/review-apply <report-path>`.
+- where the report was written,
+- how many findings there are, by severity,
+- that Part 2 is `/review-apply <report path>`.
 
 ## Rules
 
-- Do **not** re-read the source file. The specialists did that work.
-- Do **not** add findings of your own. You are a synthesizer, not a reviewer.
-- **Do** de-duplicate: if two reviewers flagged the same file:line concern, merge them into one entry and tag it with both reviewer names.
-- **Do** preserve concrete file:line references — they are the most useful thing in the report.
-- If a specialist reports zero findings in a category, keep the category header with "(none)" so the structure is predictable.
-- Cap 🟢 listing at ~10 items total; summarize the rest by count per reviewer.
+- Do **not** read the target file yourself and do **not** add findings of
+  your own. You merge; the specialists review.
+- **Do** keep every concrete `path:line` reference.
+- If a severity has no findings, keep its heading with "(none)" so the
+  structure is predictable.
+- Every finding gets an ID and a `### <ID> [<tags>] <title> — <path>:<line>`
+  heading, including nits: `/review-apply` parses these headings.
