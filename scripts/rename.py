@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 
-import argparse
 import os
 import shutil
-from pathlib import Path
 import subprocess
+from pathlib import Path
+
 
 def convert_to_underscore(name: str) -> str:
     """Convert hyphenated name to underscore format."""
@@ -23,7 +23,7 @@ def find_and_replace_in_file(file_path: Path, old_hyphen: str, new_hyphen: str,
         if file_path.suffix in ['.pyc', '.so', '.dylib', '.png', '.jpg', '.jpeg', '.gif', '.ico', '.pdf']:
             return False
 
-        with open(file_path, 'r', encoding='utf-8') as f:
+        with open(file_path, encoding='utf-8') as f:
             content = f.read()
     except (UnicodeDecodeError, PermissionError):
         # Skip binary files or files we can't read

@@ -1,2 +1,3 @@
+from .modulename import functionname, scriptname
 
-from .modulename import functionname
+__all__ = ["functionname", "scriptname"]

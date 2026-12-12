@@ -32,6 +32,14 @@ munch-group-library = "munch_group_library.modulename:scriptname"
 testpaths = ["test"]
 addopts = ["-ra", "--strict-markers"]
 
+[tool.ruff]
+extend-exclude = ["docs/_extensions"]
+
+[tool.ruff.lint]
+# pyflakes, import order, pyupgrade (for requires-python), bugbear, and
+# pycodestyle's error-level checks.
+select = ["E4", "E7", "E9", "F", "I", "UP", "B"]
+
 [tool.setuptools]
 include-package-data = true
 
@@ -64,6 +72,7 @@ seaborn = "*"
 nbdime = ">=4.0.2,<5"
 vscodenb = "*"
 r-rsvg = "*"
+ruff = ">=0.17.7,<0.18"
 
 # The package itself, installed in editable mode so tests, notebooks and
 # docs always import the working tree.
@@ -97,6 +106,14 @@ description = "Removes untracked files and directories but respects your .gitign
 [tool.pixi.tasks.test]
 cmd = "pytest"
 description = "Run tests"
+
+[tool.pixi.tasks.lint]
+cmd = "ruff check ."
+description = "Lint Python code and notebooks"
+
+[tool.pixi.tasks.format]
+cmd = "ruff format"
+description = "Format Python code and notebooks"
 
 [tool.pixi.tasks.commit]
 cmd = "./scripts/git-commit.sh"

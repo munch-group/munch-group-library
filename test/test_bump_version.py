@@ -14,7 +14,7 @@ sys.modules[_spec.name] = bv  # dataclasses looks the module up while creating c
 _spec.loader.exec_module(bv)
 
 
-def parse(text: str) -> "bv.Version":
+def parse(text: str) -> bv.Version:
     """Parse ``X.Y.Z[.rcN]`` into a Version."""
     base, _, rc = text.partition(".rc")
     major, minor, patch = map(int, base.split("."))
