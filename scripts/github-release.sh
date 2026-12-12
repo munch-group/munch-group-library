@@ -14,7 +14,11 @@ with open('pyproject.toml', 'rb') as f:
   data = tomllib.load(f)
 print(data['project']['version'])
 ") || exit
-p=$(python -c "'--prerelease' if 'rc' in \"$v\" else '--latest' ") || exit
+if [[ "$v" == *rc* ]]; then
+  p=--prerelease
+else
+  p=--latest
+fi
 
 repo=$(basename $(git rev-parse --show-toplevel))
 gh repo set-default https://github.com/munch-group/${repo} \
