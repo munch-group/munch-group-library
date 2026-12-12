@@ -82,7 +82,7 @@ jobs:
             echo "old=$old"
             echo "new=$new"
             echo "conflicts<<EOF"
-            echo "$conflicts"
+            if [ -n "$conflicts" ]; then echo "$conflicts"; fi
             echo "EOF"
           } >> "$GITHUB_OUTPUT"
 
