@@ -76,7 +76,9 @@ description = "Development install"
 
 [tool.pixi.tasks.notebook]
 args = [ { "arg" = "notebook" } ]
-cmd = "jupyter nbconvert --log-level=WARN --to notebook --execute --inplace --TagRemovePreprocessor.enabled=True --TagRemovePreprocessor.remove_cell_tags='{\"skip-execution\"}' {{ notebook }}"
+# Cells tagged "skip-execution" are skipped by nbclient by default. Do not add
+# TagRemovePreprocessor here: combined with --inplace it deletes those cells.
+cmd = "jupyter nbconvert --log-level=WARN --to notebook --execute --inplace {{ notebook }}"
 
 [tool.pixi.tasks.api]
 cmd = "./scripts/docs-build-render.sh"
