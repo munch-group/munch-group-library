@@ -119,3 +119,13 @@ repository's own code wins) and lists the rest. Resolve those, then run
 `pixi install`, `pixi run lint`, `pixi run test` and `pixi run api`, commit,
 push the branch and open a pull request. Placeholder metadata ("Project
 description", "Your Name") must be replaced with `--data key=value`.
+
+Expect the checks to find problems the repository already had, because
+before the migration CI neither linted nor tested it:
+
+- Lint errors in code that was never linted. `pixi run ruff check --fix .`
+  fixes most of them; `pixi run ruff check --add-noqa .` marks the rest, to
+  clean up later.
+- Tests that fail on the repository's main branch too.
+- A docs site that needs files the repository no longer has, now that the
+  API reference is generated (e.g. `api/_sidebar.yml` in `metadata-files`).
