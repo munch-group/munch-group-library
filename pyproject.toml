@@ -101,23 +101,23 @@ cmd = "./scripts/git-commit.sh"
 
 [tool.pixi.tasks.bump]
 args = [
-  { "arg" = "kind", "default" = "patch" },  # can be patch, minor, major
-  { "arg" = "flag", "default" = "" },     # can be --pre, --release
+  { "arg" = "kind", "default" = "patch" },  # patch, minor, major, pre (next rc) or release (drop rc)
+  { "arg" = "flag", "default" = "" },     # --pre to make a patch/minor/major bump an rc
 ]
 cmd = "./scripts/bump_version.py --{{ kind }} {{ flag }} && git add pyproject.toml && git commit -m '{{ kind }} {{ flag }} version bump'"
 
 [tool.pixi.tasks.release]
 args = [
-  { "arg" = "kind", "default" = "patch" },  # can be patch, minor, major
-  { "arg" = "flag", "default" = "" },     # can be --pre, --release
+  { "arg" = "kind", "default" = "patch" },  # patch, minor, major, pre (next rc) or release (drop rc)
+  { "arg" = "flag", "default" = "" },     # --pre to make a patch/minor/major bump an rc
 ]
 cmd = "./scripts/bump_version.py --{{ kind }} {{ flag }} && git add pyproject.toml && git commit -m '{{ kind }} {{ flag }} version bump' && git push && ./scripts/github-release.sh"
 description = "Bump version patch and push tag to build/upload conda/pypi packages"
 
 [tool.pixi.tasks.version]
 args = [
-  { "arg" = "kind", "default" = "patch" },  # can be patch, minor, major
-  { "arg" = "flag", "default" = "" },     # can be --pre, --release
+  { "arg" = "kind", "default" = "patch" },  # patch, minor, major, pre (next rc) or release (drop rc)
+  { "arg" = "flag", "default" = "" },     # --pre to make a patch/minor/major bump an rc
 ]
 cmd = "./scripts/bump_version.py --{{ kind }} {{ flag }} && git add pyproject.toml && git commit -m '{{ kind }} {{ flag }} version bump' && git push && ./scripts/github-release.sh"
 depends-on = ["test", "api", "docs", "commit"]
