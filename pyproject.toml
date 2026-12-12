@@ -26,7 +26,7 @@ Repository = "https://github.com/munch-group/munch-group-library"
 Documentation = "https://munch-group.org/munch-group-library"
 
 [project.scripts]
-munch-group-library = "munch_group_library:munch_group_library"
+munch-group-library = "munch_group_library.modulename:scriptname"
 
 [tool.setuptools]
 include-package-data = true
