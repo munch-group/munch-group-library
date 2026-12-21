@@ -24,6 +24,14 @@ mkdir -p .gwf
 tmp=$(mktemp -d "$PWD/.gwf/release-check.XXXXXX")
 trap 'rm -rf "$tmp"' EXIT
 git clone -q . "$tmp/repo"
+# Git submodules (a project's modules/) from this checkout's copies, at the
+# commits recorded, so no network is needed.
+src=$PWD
+git config -f .gitmodules --get-regexp '^submodule\..*\.path$' 2>/dev/null |
+  while read -r _ path; do
+    git -C "$tmp/repo" config "submodule.$path.url" "$src/$path"
+    git -C "$tmp/repo" -c protocol.file.allow=always submodule -q update --init -- "$path"
+  done
 if [ -d downloads ]; then cp -r downloads "$tmp/repo/"; fi
 
 cd "$tmp/repo"
