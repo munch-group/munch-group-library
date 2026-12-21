@@ -17,12 +17,20 @@ or `conda install -c munch-group [[ project_name ]]`, or
 ## Development
 
 ```bash
-pixi install     # create the development environment
-pixi run test    # run the tests
-pixi run lint    # lint code and notebooks
-pixi run api     # build the API reference and the docs site
-pixi run bump    # bump the version (see pyproject.toml for options)
+pixi install          # create the development environment
+pixi run test         # run the tests
+pixi run lint         # lint code and notebooks (pixi run format formats them)
+pixi run docs         # build the API reference and the docs site
+pixi run notebooks    # re-run the documentation notebooks
+pixi run commit       # commit staged changes with a message written by Claude
+pixi run release minor  # lint and tests in a fresh clone, then commit the new version
 ```
+
+To release, run `pixi run release minor` (or `major`, `patch`, an exact
+version; `--pre` for a release candidate) on `main` with everything
+committed, and push `main` (`walls push main` in a walls box). Once the
+tests pass, CI tags the version and creates the GitHub release, and the tag
+starts the PyPI and conda builds.
 
 ## Template
 

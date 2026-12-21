@@ -52,3 +52,23 @@ jobs:
 
       - name: Test
         run: python -m pytest
+
+  release:
+    # `pixi run release` commits a new version in pyproject.toml. Once the
+    # tests pass on main, this tags and releases it (tools/publish-release.sh
+    # does nothing when the version is released already). The tag is made
+    # with TEMPLATE_UPDATE_TOKEN, not the default token, because tags made
+    # with the default token do not start other workflows, and the tag must
+    # start the PyPI and conda builds.
+    needs: [pixi, python-versions]
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # the tags, to compare versions
+
+      - name: Release the version in pyproject.toml, if it is new
+        env:
+          GH_TOKEN: ${{ secrets.TEMPLATE_UPDATE_TOKEN }}
+        run: bash tools/publish-release.sh "$(sed -n 's/^version *= *"\([^"]*\)".*/\1/p' pyproject.toml | head -1)"

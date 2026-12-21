@@ -1,16 +1,27 @@
 name: Render and Publish
 
+# Renders the documentation site (docs/) and deploys it to GitHub Pages as a
+# workflow artifact: no gh-pages branch. Needs, once per repository,
+# Settings → Pages → Source: "GitHub Actions" (or:
+# gh api -X POST repos/OWNER/NAME/pages -f build_type=workflow).
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
-# quarto publish pushes the rendered site to the gh-pages branch.
 permissions:
-  contents: write
+  contents: read
+  pages: write     # to deploy to Pages
+  id-token: write  # to verify the deployment's origin
+
+# One deployment at a time; let a running one finish.
+concurrency:
+  group: pages
+  cancel-in-progress: false
 
 jobs:
-  build-deploy:
+  build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
@@ -21,19 +32,23 @@ jobs:
         with:
           locked: true
           cache: true
-          activate-environment: true
 
       # Generates the API reference (docs/api/, docs/objects.txt), fetches the
-      # cross-reference inventories (docs/_inv/) and renders the site. None of
-      # these generated files are committed.
+      # cross-reference inventories (docs/_inv/) and renders the site into
+      # docs/_build. None of these generated files are committed.
       - name: Build docs
-        run: pixi run api
+        run: pixi run docs
 
-      - name: Publish to GitHub Pages
-        uses: quarto-dev/quarto-actions/publish@v2
+      - uses: actions/upload-pages-artifact@v4
         with:
-          target: gh-pages
-          path: docs
-          render: false
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          path: docs/_build
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

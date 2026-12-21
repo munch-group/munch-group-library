@@ -5,8 +5,13 @@ libraries. A new project gets:
 
 - packaging with pixi, setuptools and `src/` layout, MIT licence;
 - tests (pytest) and linting (ruff), run by CI on Python 3.11–3.14;
-- releases to PyPI (Trusted Publishing) and to the munch-group conda channel;
-- a Quarto documentation site with an API reference, published to GitHub Pages;
+- releases to PyPI (Trusted Publishing) and to the munch-group conda channel:
+  `pixi run release minor` commits the new version, and pushing `main` makes
+  CI tag it once the tests pass, which starts the package builds;
+- a Quarto documentation site with an API reference, deployed to GitHub Pages
+  from Actions;
+- the same pixi tasks as the other munch-group templates (`test`, `lint`,
+  `format`, `docs`, `notebooks`, `commit`, `release-check`, `release`);
 - a Claude Code review kit (`/review`, `/review-apply`) and a devcontainer;
 - a weekly workflow that opens a pull request when the template has a new
   release.
@@ -29,13 +34,18 @@ gh repo create munch-group/my-lib --public --source . --push
 Copier asks for the project name (defaults to the folder name), package name,
 description, author and copyright year. Then, once, on GitHub:
 
-1. **Pages**: Settings → Pages → deploy from the `gh-pages` branch (created by
-   the first run of "Render and Publish").
+1. **Pages**: Settings → Pages → Source: "GitHub Actions" (or
+   `gh api -X POST repos/munch-group/my-lib/pages -f build_type=workflow`).
+   "Render and Publish" deploys the site from a workflow artifact; there is
+   no `gh-pages` branch.
 2. **PyPI**: add a Trusted Publisher for the repository and the
    `pypi-release.yml` workflow on pypi.org.
 3. **Conda**: the `ANACONDA_TOKEN` secret, if it is not an org secret already.
-4. **Template updates**: the `TEMPLATE_UPDATE_TOKEN` org secret must be
-   available to the repository (see [Updating projects](#updating-projects)).
+4. **Template updates and releases**: the `TEMPLATE_UPDATE_TOKEN` org secret
+   must be available to the repository (see [Updating projects](#updating-projects)).
+   The release job also uses it to create the tag: tags made with the
+   default token do not start other workflows, and the tag must start the
+   PyPI and conda builds.
 
 ## Updating projects
 
@@ -80,7 +90,7 @@ Render the working tree, uncommitted changes included, and test it:
 ```bash
 pixi exec copier copy --vcs-ref HEAD --defaults \
     --data author_name=Test --data author_email=test@example.com . _render/demo-lib
-cd _render/demo-lib && git init -q && pixi install && pixi run lint && pixi run test && pixi run api
+cd _render/demo-lib && git init -q && pixi install && pixi run lint && pixi run test && pixi run docs
 ```
 
 The "Template CI" workflow does the same on every pull request, and every
@@ -89,18 +99,27 @@ does in projects.
 
 ## Releasing the template
 
-Merge to `main` and push it. Once "Template CI" has passed on it, release:
+In your checkout of `main`, with everything committed:
 
 ```bash
-tools/release.sh minor --dry-run   # check, and show the version it would release
+tools/release.sh minor --dry-run   # show the version it would release
 tools/release.sh minor             # or major, patch, an exact version; --pre for an rc
+walls push main                    # or git push
 ```
 
-The script checks that `main` is clean, pushed and passed CI, then creates
-a GitHub release, and with it the version tag, at the tip of `main` on
-GitHub. Projects pick the release up at their next weekly template update.
-Release candidates (`--pre`, e.g. `v1.3.0rc1`) reach no project unless asked
-for: `copier update --vcs-ref v1.3.0rc1`.
+`tools/release.sh` needs no network: it writes the new version to `VERSION`
+and commits it as "Release vX.Y.Z". When that commit reaches GitHub,
+Template CI's release job (`project/tools/publish-release.sh`) waits for the
+render test to pass and creates the tag and the GitHub release; it does
+nothing on pushes where `VERSION` is released already. Projects pick the
+release up at their next weekly template update. Release candidates
+(`--pre`, e.g. `v1.3.0rc1`) reach no project unless asked for:
+`copier update --vcs-ref v1.3.0rc1`. Projects release the same way, with
+the version in their `pyproject.toml` (`pixi run release minor`).
+
+The release scripts, `tools/git-commit.sh` and the template-update workflow
+are shared with munch-group-tool and must stay identical; Template CI's
+"shared-files" job checks that. Change them in all templates at once.
 
 Use a minor version for ordinary changes, and a major version when projects
 need manual work beyond resolving conflicts (say what in the tag message).
@@ -123,7 +142,7 @@ pixi exec -s python=3.13 -s 'copier>=9.4,<10' python tools/adopt.py /tmp/my-lib
 It resolves the conflicts that follow fixed rules (files the repository
 deleted stay deleted; files that are generated now are deleted; the
 repository's own code wins) and lists the rest. Resolve those, then run
-`pixi install`, `pixi run lint`, `pixi run test` and `pixi run api`, commit,
+`pixi install`, `pixi run lint`, `pixi run test` and `pixi run docs`, commit,
 push the branch and open a pull request. Placeholder metadata ("Project
 description", "Your Name") must be replaced with `--data key=value`.
 

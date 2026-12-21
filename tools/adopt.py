@@ -265,7 +265,7 @@ def main(argv: list[str] | None = None) -> int:
     if remaining:
         print("\nResolve by hand:\n  " + "\n  ".join(remaining))
     print(
-        "\nThen: pixi install && pixi run lint && pixi run test && pixi run api, and commit."
+        "\nThen: pixi install && pixi run lint && pixi run test && pixi run docs, and commit."
     )
     return 0
 

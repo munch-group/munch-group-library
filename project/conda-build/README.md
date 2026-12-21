@@ -17,6 +17,6 @@ Make sure to replace local with the channel where the package was built.
 
 Remember, this is a simplified example. For more complex packages, you might need to handle additional dependencies, licenses, documentation, and more. It's also important to follow best practices, ensure your package is well-tested, and consider using version control systems like Git to manage your codebase.
 
-# Publish pushed version of conda package
+# Publishing
 
-    gh release create --latest "v$(python -c "import tomllib; data=tomllib.load(open('../pyproject.toml','rb')); print(data['project']['version'])")" --title "v$(python -c "import tomllib; data=tomllib.load(open('../pyproject.toml','rb')); print(data['project']['version'])")" --notes ""
+The conda package is built and uploaded by the "conda-release" workflow when CI tags a release (`pixi run release`, then push `main`).

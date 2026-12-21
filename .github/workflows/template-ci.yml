@@ -57,4 +57,43 @@ jobs:
 
       - name: Build the docs
         working-directory: _render/demo-lib
-        run: pixi run api
+        run: pixi run docs
+
+  shared-files:
+    # These files are shared with munch-group-tool (and munch-group-project)
+    # and must stay identical: change them in all templates at once.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Compare with munch-group-tool
+        run: |
+          status=0
+          for f in tools/release.sh tools/release-check.sh tools/publish-release.sh \
+                   tools/git-commit.sh .github/workflows/template-update.yml; do
+            curl -fsSL "https://raw.githubusercontent.com/munch-group/munch-group-tool/main/project/$f" -o theirs
+            if ! diff -u theirs "project/$f"; then
+              echo "::error file=project/$f::differs from munch-group-tool's copy"
+              status=1
+            fi
+          done
+          exit $status
+
+  release:
+    # `tools/release.sh` commits a new version in VERSION. Once the render
+    # test passes on main, this tags and releases it (publish-release.sh
+    # does nothing when the version is released already).
+    needs: render-and-test
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write  # to create the tag and the release
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # the tags, to compare versions
+
+      - name: Release the version in VERSION, if it is new
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash project/tools/publish-release.sh "$(tr -d '[:space:]' < VERSION)"

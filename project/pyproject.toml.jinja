@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "[[ project_name ]]"
-version = "0.1.0"
+version = "0.0.0"  # the released version: set by `pixi run release`, do not edit
 description = "[[ description ]]"
 authors = [
     {name = "[[ author_name ]]", email = "[[ author_email ]]"}
@@ -89,13 +89,16 @@ args = [ { "arg" = "notebook" } ]
 # TagRemovePreprocessor here: combined with --inplace it deletes those cells.
 cmd = "jupyter nbconvert --log-level=WARN --to notebook --execute --inplace {{ notebook }}"
 
-[tool.pixi.tasks.api]
-cmd = "./scripts/docs-build-render.sh"
-description = "Build quartodoc api doc pages"
+# Task names shared by the munch-group templates (tool, library, project):
+# the same name does the same thing in every repository.
 
 [tool.pixi.tasks.docs]
+cmd = "./scripts/docs-build-render.sh"
+description = "Build the API reference and render the documentation site into docs/_build"
+
+[tool.pixi.tasks.notebooks]
 cmd = "./scripts/docs-run-notebooks.sh"
-description = "Execute documentation notebooks in-place"
+description = "Execute the documentation notebooks in place"
 
 [tool.pixi.tasks.clean]
 cmd = "git clean -id"
@@ -114,29 +117,14 @@ cmd = "ruff format"
 description = "Format Python code and notebooks"
 
 [tool.pixi.tasks.commit]
-cmd = "./scripts/git-commit.sh"
+cmd = "bash tools/git-commit.sh"
+description = "Commit the staged changes with a message written by Claude (needs ANTHROPIC_API_KEY)"
 
-[tool.pixi.tasks.bump]
-args = [
-  { "arg" = "kind", "default" = "patch" },  # patch, minor, major, pre (next rc) or release (drop rc)
-  { "arg" = "flag", "default" = "" },     # --pre to make a patch/minor/major bump an rc
-]
-cmd = "./scripts/bump_version.py --{{ kind }} {{ flag }} && git add pyproject.toml && git commit -m '{{ kind }} {{ flag }} version bump'"
+[tool.pixi.tasks.release-check]
+cmd = "bash tools/release-check.sh lint test"
+description = "Before a release: clean tree, current pixi.lock, lint and tests, in a fresh clone"
 
 [tool.pixi.tasks.release]
-args = [
-  { "arg" = "kind", "default" = "patch" },  # patch, minor, major, pre (next rc) or release (drop rc)
-  { "arg" = "flag", "default" = "" },     # --pre to make a patch/minor/major bump an rc
-]
-cmd = "./scripts/bump_version.py --{{ kind }} {{ flag }} && git add pyproject.toml && git commit -m '{{ kind }} {{ flag }} version bump' && git push && ./scripts/github-release.sh"
-description = "Bump version patch and push tag to build/upload conda/pypi packages"
-
-[tool.pixi.tasks.version]
-args = [
-  { "arg" = "kind", "default" = "patch" },  # patch, minor, major, pre (next rc) or release (drop rc)
-  { "arg" = "flag", "default" = "" },     # --pre to make a patch/minor/major bump an rc
-]
-cmd = "./scripts/bump_version.py --{{ kind }} {{ flag }} && git add pyproject.toml && git commit -m '{{ kind }} {{ flag }} version bump' && git push && ./scripts/github-release.sh"
-depends-on = ["test", "api", "docs", "commit"]
-description = "Bump version patch and push tag to build/upload conda/pypi packages"
+cmd = "bash tools/release.sh"
+description = "Release a version: checks, then commits it in pyproject.toml; pushing main makes CI tag it, which builds the PyPI and conda packages (pixi run release minor; see tools/release.sh --help)"
 

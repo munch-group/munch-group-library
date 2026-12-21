@@ -9,6 +9,24 @@ updated, released (`tools/release.sh`) and how repositories are migrated
 Never `git push` branches or tags, and never create releases: Kasper does
 that. Give the commands instead.
 
+## Releases and shared conventions
+
+Releases work as in munch-group-tool (see its CLAUDE.md, "Releases"): the
+template's version is in `VERSION`, a project's in `pyproject.toml`
+(`[project] version`, which also feeds the conda recipe); `tools/release.sh`
+and `pixi run release` commit it, and the release job after the tests tags
+it. In projects the job creates the tag with `TEMPLATE_UPDATE_TOKEN`, so
+that the tag starts the PyPI and conda workflows. Projects write release
+candidates `X.Y.Z.rcN` (the tag patterns accept `rcN` too).
+
+Shared with munch-group-tool, identical (Template CI's `shared-files` job
+compares them with munch-group-tool's main): `project/tools/release.sh`,
+`release-check.sh`, `publish-release.sh`, `git-commit.sh` and
+`project/.github/workflows/template-update.yml`. Task names mean the same in
+all templates: `test`, `lint`, `format`, `docs` (API reference and site),
+`notebooks` (re-run the doc notebooks), `commit`, `release-check` (here:
+lint and test), `release`. Docs deploy to Pages from Actions artifacts.
+
 ## Migrating the remaining repositories
 
 Status on 2026-12-13: template v1.0.0 is tagged and main is pushed. The pilot,
@@ -71,7 +89,7 @@ lessons from either into the remaining repositories.
      (`test/test_modulename.py`) and example pages unless the repository uses
      them.
 4. Run `pixi install` (which updates pixi.lock), then `pixi run lint`, `pixi
-   run test` and `pixi run api`. Also run the tests the way the CI matrix does:
+   run test` and `pixi run docs`. Also run the tests the way the CI matrix does:
    a plain pip install with the test extras on Python 3.11 and 3.14, using uv.
    Commit the merge with a message like slurm-code's. Put fixes in separate
    commits:
