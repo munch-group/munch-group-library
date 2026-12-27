@@ -59,6 +59,16 @@ _message_after_copy: |
     git add -A && git commit -m "Create [[ project_name ]] from template"
     gh repo create munch-group/[[ project_name ]] --public --source . --push
 
+  In a walls box: gh repo create munch-group/[[ project_name ]] --public
+  (outside the box), then in this folder, in the box:
+
+    git remote add origin https://github.com/munch-group/[[ project_name ]].git
+
+  and outside it:
+
+    walls push --setup https://github.com/munch-group/[[ project_name ]].git
+    walls push main
+
   See the template README for the one-time GitHub settings (Pages, secrets,
   and permission for Actions to open pull requests).
 

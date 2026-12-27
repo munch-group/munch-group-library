@@ -104,7 +104,7 @@ In your checkout of `main`, with everything committed:
 ```bash
 tools/release.sh minor --dry-run   # show the version it would release
 tools/release.sh minor             # or major, patch, an exact version; --pre for an rc
-walls push main                    # or git push
+walls push main                    # git push, if no walls box ever ran in this folder
 ```
 
 `tools/release.sh` needs no network: it writes the new version to `VERSION`

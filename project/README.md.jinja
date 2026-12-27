@@ -28,7 +28,8 @@ pixi run release minor  # lint and tests in a fresh clone, then commit the new v
 
 To release, run `pixi run release minor` (or `major`, `patch`, an exact
 version; `--pre` for a release candidate) on `main` with everything
-committed, and push `main` (`walls push main` in a walls box). Once the
+committed, and push `main` (`git push`, or `walls push main` outside the box
+if walls boxes are used in this folder). Once the
 tests pass, CI tags the version and creates the GitHub release, and the tag
 starts the PyPI and conda builds.
 

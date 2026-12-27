@@ -149,3 +149,6 @@ docs/_inv/
 # Claude Code: personal settings, and review-kit reports and their progress files
 .claude/settings.local.json
 .claude/review-reports/
+
+# Commits brought in by `walls fetch` (see its --help)
+walls-fetch.bundle

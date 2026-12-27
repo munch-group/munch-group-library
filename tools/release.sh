@@ -12,8 +12,9 @@
 #   --dry-run            show the new version, changing nothing
 #
 # Needs no network or login. It checks that main is clean and commits the
-# new version in VERSION as "Release vX.Y.Z". Then push main (`walls push
-# main` in a walls box). That is all: Template CI releases it on GitHub. Its
+# new version in VERSION as "Release vX.Y.Z". Then push main: `git push`,
+# or `walls push main` outside the box where walls boxes are used in this
+# folder. Do not push a tag. That is all: Template CI releases it on GitHub. Its
 # release job runs when the render test passes on main and VERSION is newer
 # than every release, and creates the tag and the GitHub release on the
 # commit pushed. Use a major version for changes that need manual work in
@@ -93,7 +94,8 @@ fi
 echo "$version" > VERSION
 git commit -q -m "Release v$version" VERSION
 cat <<EOF
-Committed $(git rev-parse --short HEAD) "Release v$version". Push main (walls push main) and
+Committed $(git rev-parse --short HEAD) "Release v$version". Push main ('walls push main' outside the
+box where walls boxes are used in this folder, otherwise 'git push'), and
 GitHub releases it as v$version once Template CI passes. Projects get it with
 their next weekly template update.
 
